@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generatore Etichette Barcode</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0f1117;
+  --surface: #1a1d27;
+  --surface2: #232733;
+  --border: #2e3345;
+  --text: #e4e6ef;
+  --text2: #8b90a5;
+  --accent: #4f8cff;
+  --accent2: #3a6fd8;
+  --green: #34d399;
+  --red: #f87171;
+  --orange: #fbbf24;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.app-header {
+  padding: 28px 40px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.app-header .icon {
+  width: 42px; height: 42px;
+  background: linear-gradient(135deg, var(--accent), #7c5cfc);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; color: white;
+}
+
+.app-header h1 {
+  font-size: 22px; font-weight: 700; letter-spacing: -0.3px;
+}
+
+.app-header .subtitle {
+  font-size: 13px; color: var(--text2); margin-top: 2px;
+}
+
+.layout {
+  display: flex;
+  height: calc(100vh - 90px);
+}
+
+.panel-left {
+  width: 480px;
+  min-width: 480px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-right {
+  flex: 1;
+  overflow: auto;
+  background: #13151d;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 30px;
+}
+
+.toolbar {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:hover { background: #2d3247; border-color: #3e4460; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.btn-primary:hover { background: var(--accent2); }
+
+.btn-danger {
+  color: var(--red);
+  border-color: rgba(248,113,113,0.3);
+}
+.btn-danger:hover { background: rgba(248,113,113,0.1); }
+
+.input-area {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px;
+}
+
+.input-hint {
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: 12px;
+  line-height: 1.6;
+  background: var(--surface2);
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.input-hint code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  background: rgba(79,140,255,0.15);
+  color: var(--accent);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.entry-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.entry-row input {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.entry-row input:focus {
+  border-color: var(--accent);
+}
+
+.entry-row input.code-input {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.entry-row input.invalid {
+  border-color: var(--red);
+  background: rgba(248,113,113,0.05);
+}
+
+.entry-row input.valid {
+  border-color: var(--green);
+}
+
+.btn-remove {
+  width: 32px; height: 32px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.btn-remove:hover { background: rgba(248,113,113,0.15); color: var(--red); }
+
+.entry-header {
+  display: grid;
+  grid-template-columns: 140px 1fr 32px;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.entry-header span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text2);
+}
+
+.status-bar {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text2);
+  background: var(--surface);
+}
+
+.status-bar .count {
+  display: flex;
+  gap: 16px;
+}
+
+.status-bar .count span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot-green { background: var(--green); }
+.dot-red { background: var(--red); }
+.dot-orange { background: var(--orange); }
+
+/* ── Print Sheet Preview ── */
+.sheet-preview {
+  width: 210mm;
+  min-height: 297mm;
+  background: white;
+  box-shadow: 0 4px 40px rgba(0,0,0,0.5);
+  border-radius: 4px;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.sheet-page {
+  width: 210mm;
+  height: 297mm;
+  position: relative;
+  page-break-after: always;
+}
+
+.labels-grid {
+  position: absolute;
+  top: 7.5mm;
+  left: 7.25mm;
+  display: grid;
+  grid-template-columns: repeat(5, 37.5mm);
+  grid-template-rows: repeat(12, 23.5mm);
+  column-gap: 2mm;
+  row-gap: 0mm;
+}
+
+.label-cell {
+  width: 37.5mm;
+  height: 23.5mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1mm;
+}
+
+.label-cell svg {
+  width: 34mm;
+  max-height: 14mm;
+}
+
+.label-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 6pt;
+  color: #000;
+  margin-top: 0.3mm;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.label-desc {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 5.5pt;
+  color: #222;
+  text-align: center;
+  line-height: 1.15;
+  max-width: 36mm;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text2);
+  gap: 12px;
+}
+
+.empty-state .empty-icon {
+  font-size: 48px;
+  opacity: 0.3;
+}
+
+.qty-input {
+  width: 48px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  padding: 9px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  text-align: center;
+  transition: border-color 0.15s;
+}
+.qty-input:focus { border-color: var(--accent); }
+
+.entry-row-ext {
+  display: grid;
+  grid-template-columns: 140px 1fr 48px 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.entry-header-ext {
+  display: grid;
+  grid-template-columns: 140px 1fr 48px 32px;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.entry-header-ext span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text2);
+}
+
+.paste-area {
+  display: none;
+  padding: 16px 20px;
+}
+
+.paste-area textarea {
+  width: 100%;
+  height: 160px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+  line-height: 1.7;
+}
+.paste-area textarea:focus { border-color: var(--accent); }
+.paste-area textarea::placeholder { color: var(--text2); }
+
+.paste-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  font-family: 'DM Sans', sans-serif;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── Print Styles ── */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  body { background: white; }
+  .app-header, .panel-left, .panel-right { display: none !important; }
+  .layout { display: none !important; }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page {
+    width: 210mm;
+    height: 297mm;
+    page-break-after: always;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+  }
+
+  .print-grid {
+    position: absolute;
+    top: 7.5mm;
+    left: 7.25mm;
+    display: grid;
+    grid-template-columns: repeat(5, 37.5mm);
+    grid-template-rows: repeat(12, 23.5mm);
+    column-gap: 2mm;
+    row-gap: 0mm;
+  }
+
+  .print-label {
+    width: 37.5mm;
+    height: 23.5mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 1mm;
+  }
+
+  .print-label svg { width: 34mm; max-height: 14mm; }
+  .print-label .label-code { font-family: 'JetBrains Mono', monospace; font-size: 6pt; color: #000; margin-top: 0.3mm; text-align: center; }
+  .print-label .label-desc { font-family: 'DM Sans', sans-serif; font-size: 5.5pt; color: #222; text-align: center; max-width: 36mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.print-only { display: none; }
+</style>
+
+</head>
+<body>
+
+<div class="app-header">
+  <div class="icon">&#9638;</div>
+  <div>
+    <h1>Generatore Etichette Barcode</h1>
+    <div class="subtitle">MINSAN (9 cifre) &middot; EAN-13 (13 cifre) &middot; Foglio A4 &mdash; 37,5 &times; 23,5 mm &mdash; 5&times;12</div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="panel-left">
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchTab('manual')">Inserimento manuale</button>
+      <button class="tab" onclick="switchTab('bulk')">Incolla lista</button>
+    </div>
+
+    <div class="toolbar" id="toolbar-manual">
+      <button class="btn btn-primary" onclick="addEntry()">+ Aggiungi riga</button>
+      <button class="btn" onclick="addEntry10()">+ 10 righe</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-danger" onclick="clearAll()">Svuota tutto</button>
+    </div>
+
+    <div class="toolbar" id="toolbar-bulk" style="display:none">
+      <span style="font-size:12px; color: var(--text2);">Incolla i dati nel formato: <code>codice;descrizione;quantit&agrave;</code></span>
+    </div>
+
+    <div class="input-area" id="manual-input">
+      <div class="input-hint">
+        Inserisci il <code>codice</code> (9 cifre MINSAN o 13 cifre EAN), la <code>descrizione</code> e la <code>qt&agrave;</code> (numero di etichette). Il barcode viene generato automaticamente.
+      </div>
+      <div class="entry-header-ext">
+        <span>Codice</span>
+        <span>Descrizione</span>
+        <span>Qt&agrave;</span>
+        <span></span>
+      </div>
+      <div class="entries-list" id="entries-list"></div>
+    </div>
+
+    <div class="paste-area" id="bulk-input">
+      <div class="input-hint" style="margin-bottom:12px">
+        Una riga per etichetta. Formato: <code>codice;descrizione;quantit&agrave;</code><br>
+        La quantit&agrave; &egrave; opzionale (default = 1).<br>
+        Esempio:<br>
+        <code>123456789;Aspirina 500mg;3</code><br>
+        <code>1234567890123;Tachipirina 1000mg</code>
+      </div>
+      <textarea id="bulk-text" placeholder="123456789;Aspirina 500mg;3&#10;1234567890123;Tachipirina 1000mg&#10;987654321;Moment 200mg;5"></textarea>
+      <div class="paste-actions">
+        <button class="btn btn-primary" onclick="parseBulk()">Importa</button>
+        <button class="btn" onclick="document.getElementById('bulk-text').value=''">Cancella</button>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="count">
+        <span><span class="dot dot-green"></span> Validi: <strong id="count-valid">0</strong></span>
+        <span><span class="dot dot-red"></span> Errori: <strong id="count-invalid">0</strong></span>
+        <span><span class="dot dot-orange"></span> Etichette: <strong id="count-labels">0</strong></span>
+      </div>
+      <button class="btn btn-primary" onclick="printLabels()" style="padding:6px 14px; font-size:12px;">&#128424; Stampa</button>
+    </div>
+  </div>
+
+  <div class="panel-right">
+    <div class="sheet-preview" id="sheet-preview">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">&#9638;</div>
+        <div>Aggiungi codici per visualizzare l'anteprima</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="print-only" id="print-container"></div>
+
+<script>
+  let entries = [];
+  let entryId = 0;
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (tab === 'manual' && i === 0) || (tab === 'bulk' && i === 1));
+    });
+    document.getElementById('manual-input').style.display = tab === 'manual' ? 'block' : 'none';
+    document.getElementById('toolbar-manual').style.display = tab === 'manual' ? 'flex' : 'none';
+    document.getElementById('bulk-input').style.display = tab === 'bulk' ? 'block' : 'none';
+    document.getElementById('toolbar-bulk').style.display = tab === 'bulk' ? 'flex' : 'none';
+  }
+
+  function validateCode(code) {
+    const clean = code.replace(/\s/g, '');
+    if (/^\d{9}$/.test(clean)) return { type: 'MINSAN', code: clean };
+    if (/^\d{13}$/.test(clean)) return { type: 'EAN13', code: clean };
+    return null;
+  }
+
+  function addEntry(code = '', desc = '', qty = 1) {
+    const id = ++entryId;
+    entries.push({ id, code, desc, qty });
+    renderEntries();
+    return id;
+  }
+
+  function addEntry10() {
+    for (let i = 0; i < 10; i++) addEntry();
+  }
+
+  function removeEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    renderEntries();
+    updatePreview();
+  }
+
+  function clearAll() {
+    entries = [];
+    renderEntries();
+    updatePreview();
+  }
+
+  function renderEntries() {
+    const list = document.getElementById('entries-list');
+    list.innerHTML = '';
+    entries.forEach(entry => {
+      const row = document.createElement('div');
+      row.className = 'entry-row-ext';
+
+      const valid = entry.code ? validateCode(entry.code) : null;
+      const codeClass = entry.code ? (valid ? 'valid' : 'invalid') : '';
+
+      row.innerHTML = `
+        <input type="text" class="code-input ${codeClass}" value="${entry.code}"
+               placeholder="Codice" maxlength="13"
+               oninput="updateEntry(${entry.id}, 'code', this.value)">
+        <input type="text" value="${entry.desc}"
+               placeholder="Descrizione prodotto"
+               oninput="updateEntry(${entry.id}, 'desc', this.value)">
+        <input type="number" class="qty-input" value="${entry.qty}" min="1" max="60"
+               oninput="updateEntry(${entry.id}, 'qty', parseInt(this.value)||1)">
+        <button class="btn-remove" onclick="removeEntry(${entry.id})">&times;</button>
+      `;
+      list.appendChild(row);
+    });
+    updateCounts();
+  }
+
+  let debounceTimer;
+  function updateEntry(id, field, value) {
+    const entry = entries.find(e => e.id === id);
+    if (entry) {
+      entry[field] = value;
+      if (field === 'code') {
+        const input = event.target;
+        const valid = value ? validateCode(value) : null;
+        input.className = 'code-input ' + (value ? (valid ? 'valid' : 'invalid') : '');
+      }
+      updateCounts();
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(updatePreview, 400);
+    }
+  }
+
+  function updateCounts() {
+    let valid = 0, invalid = 0, totalLabels = 0;
+    entries.forEach(e => {
+      if (!e.code) return;
+      if (validateCode(e.code)) {
+        valid++;
+        totalLabels += (e.qty || 1);
+      } else {
+        invalid++;
+      }
+    });
+    document.getElementById('count-valid').textContent = valid;
+    document.getElementById('count-invalid').textContent = invalid;
+    document.getElementById('count-labels').textContent = totalLabels;
+  }
+
+  function parseBulk() {
+    const text = document.getElementById('bulk-text').value.trim();
+    if (!text) return;
+    const lines = text.split('\n').filter(l => l.trim());
+    lines.forEach(line => {
+      const parts = line.split(/[;\t,]/).map(p => p.trim());
+      const code = parts[0] || '';
+      const desc = parts[1] || '';
+      const qty = parseInt(parts[2]) || 1;
+      addEntry(code, desc, qty);
+    });
+    switchTab('manual');
+    updatePreview();
+  }
+
+  function generateBarcodeSVG(code, type) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try {
+      if (type === 'EAN13') {
+        JsBarcode(svg, code, {
+          format: 'EAN13',
+          width: 1.2,
+          height: 35,
+          displayValue: false,
+          margin: 0,
+          background: 'transparent'
+        });
+      } else {
+        JsBarcode(svg, code, {
+          format: 'CODE128',
+          width: 1.2,
+          height: 35,
+          displayValue: false,
+          margin: 0,
+          background: 'transparent'
+        });
+      }
+    } catch (e) {
+      JsBarcode(svg, code, {
+        format: 'CODE128',
+        width: 1.2,
+        height: 35,
+        displayValue: false,
+        margin: 0,
+        background: 'transparent'
+      });
+    }
+    return svg;
+  }
+
+  function buildLabelHTML(entry, validation) {
+    const container = document.createElement('div');
+    container.className = 'label-cell';
+
+    const svg = generateBarcodeSVG(validation.code, validation.type);
+    container.appendChild(svg);
+
+    const codeDiv = document.createElement('div');
+    codeDiv.className = 'label-code';
+    codeDiv.textContent = validation.code;
+    container.appendChild(codeDiv);
+
+    if (entry.desc) {
+      const descDiv = document.createElement('div');
+      descDiv.className = 'label-desc';
+      descDiv.textContent = entry.desc;
+      container.appendChild(descDiv);
+    }
+
+    return container;
+  }
+
+  function getValidLabels() {
+    const labels = [];
+    entries.forEach(entry => {
+      if (!entry.code) return;
+      const v = validateCode(entry.code);
+      if (!v) return;
+      const qty = Math.max(1, Math.min(300, entry.qty || 1));
+      for (let i = 0; i < qty; i++) {
+        labels.push({ entry, validation: v });
+      }
+    });
+    return labels;
+  }
+
+  function updatePreview() {
+    const preview = document.getElementById('sheet-preview');
+    const labels = getValidLabels();
+
+    if (labels.length === 0) {
+      preview.innerHTML = `
+        <div class="sheet-page">
+          <div class="empty-state">
+            <div class="empty-icon">&#9638;</div>
+            <div>Aggiungi codici per visualizzare l'anteprima</div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const perPage = 60;
+    const pages = Math.ceil(labels.length / perPage);
+    preview.innerHTML = '';
+
+    for (let p = 0; p < pages; p++) {
+      const page = document.createElement('div');
+      page.className = 'sheet-page';
+      const grid = document.createElement('div');
+      grid.className = 'labels-grid';
+
+      const start = p * perPage;
+      const end = Math.min(start + perPage, labels.length);
+
+      for (let i = start; i < end; i++) {
+        grid.appendChild(buildLabelHTML(labels[i].entry, labels[i].validation));
+      }
+
+      page.appendChild(grid);
+      preview.appendChild(page);
+    }
+  }
+
+  function printLabels() {
+    const labels = getValidLabels();
+    if (labels.length === 0) {
+      alert('Nessun codice valido da stampare.');
+      return;
+    }
+
+    const container = document.getElementById('print-container');
+    container.innerHTML = '';
+
+    const perPage = 60;
+    const pages = Math.ceil(labels.length / perPage);
+
+    for (let p = 0; p < pages; p++) {
+      const page = document.createElement('div');
+      page.className = 'print-page';
+      const grid = document.createElement('div');
+      grid.className = 'print-grid';
+
+      const start = p * perPage;
+      const end = Math.min(start + perPage, labels.length);
+
+      for (let i = start; i < end; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'print-label';
+
+        const svg = generateBarcodeSVG(labels[i].validation.code, labels[i].validation.type);
+        cell.appendChild(svg);
+
+        const codeDiv = document.createElement('div');
+        codeDiv.className = 'label-code';
+        codeDiv.textContent = labels[i].validation.code;
+        cell.appendChild(codeDiv);
+
+        if (labels[i].entry.desc) {
+          const descDiv = document.createElement('div');
+          descDiv.className = 'label-desc';
+          descDiv.textContent = labels[i].entry.desc;
+          cell.appendChild(descDiv);
+        }
+
+        grid.appendChild(cell);
+      }
+
+      page.appendChild(grid);
+      container.appendChild(page);
+    }
+
+    setTimeout(() => window.print(), 300);
+  }
+
+  // Start with 3 empty rows
+  addEntry();
+  addEntry();
+  addEntry();
+</script>
+
+</body>
+</html>
