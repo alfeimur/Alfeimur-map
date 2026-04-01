@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Generatore Etichette Barcode</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
@@ -476,6 +478,59 @@ body {
 }
 
 .print-only { display: none; }
+
+/* ── File Drop Zone ── */
+.file-drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 18px 16px 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-bottom: 12px;
+  background: var(--surface);
+  user-select: none;
+}
+.file-drop-zone:hover,
+.file-drop-zone.dragover {
+  border-color: var(--accent);
+  background: rgba(79,140,255,0.06);
+}
+.file-drop-zone .drop-icon { font-size: 26px; margin-bottom: 6px; }
+.file-drop-zone .drop-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.file-drop-zone .drop-sub { font-size: 12px; color: var(--text2); }
+.file-drop-zone .file-link { color: var(--accent); text-decoration: underline; }
+.drop-formats {
+  margin-top: 10px;
+  display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;
+}
+.drop-format-tag {
+  background: var(--surface2); border: 1px solid var(--border);
+  padding: 2px 8px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2);
+}
+.divider-or {
+  display: flex; align-items: center; gap: 10px;
+  color: var(--text2); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.8px;
+  margin: 14px 0 12px;
+}
+.divider-or::before, .divider-or::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+.file-status {
+  display: none;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 10px;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.4;
+}
+.file-status.success { background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3); color: var(--green); display: flex; }
+.file-status.error   { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red);   display: flex; }
+.file-status.loading { background: rgba(79,140,255,0.1);  border: 1px solid rgba(79,140,255,0.3);  color: var(--accent); display: flex; }
 </style>
 
 </head>
@@ -493,7 +548,7 @@ body {
   <div class="panel-left">
     <div class="tab-bar">
       <button class="tab active" onclick="switchTab('manual')">Inserimento manuale</button>
-      <button class="tab" onclick="switchTab('bulk')">Incolla lista</button>
+      <button class="tab" onclick="switchTab('bulk')">Importa / Incolla</button>
     </div>
 
     <div class="toolbar" id="toolbar-manual">
@@ -504,7 +559,7 @@ body {
     </div>
 
     <div class="toolbar" id="toolbar-bulk" style="display:none">
-      <span style="font-size:12px; color: var(--text2);">Incolla i dati nel formato: <code>codice;descrizione;quantit&agrave;</code></span>
+      <span style="font-size:12px; color: var(--text2);">Carica Excel/PDF o incolla da Excel &mdash; le colonne vengono rilevate automaticamente</span>
     </div>
 
     <div class="input-area" id="manual-input">
@@ -521,17 +576,35 @@ body {
     </div>
 
     <div class="paste-area" id="bulk-input">
-      <div class="input-hint" style="margin-bottom:12px">
-        Una riga per etichetta. Formato: <code>codice;descrizione;quantit&agrave;</code><br>
-        La quantit&agrave; &egrave; opzionale (default = 1).<br>
-        Esempio:<br>
-        <code>123456789;Aspirina 500mg;3</code><br>
-        <code>1234567890123;Tachipirina 1000mg</code>
+
+      <!-- File drop zone -->
+      <div class="file-drop-zone" id="file-drop-zone"
+           onclick="document.getElementById('file-input').click()"
+           ondragover="fileDragOver(event)" ondragleave="fileDragLeave(event)" ondrop="fileDrop(event)">
+        <div class="drop-icon">&#128193;</div>
+        <div class="drop-title">Carica un file</div>
+        <div class="drop-sub">trascina qui o <span class="file-link">sfoglia</span></div>
+        <div class="drop-formats">
+          <span class="drop-format-tag">.xlsx</span>
+          <span class="drop-format-tag">.xls</span>
+          <span class="drop-format-tag">.csv</span>
+          <span class="drop-format-tag">.pdf</span>
+        </div>
+        <input type="file" id="file-input" accept=".xlsx,.xls,.csv,.pdf" style="display:none" onchange="handleFileInput(this)">
+      </div>
+
+      <div class="file-status" id="file-status"></div>
+
+      <div class="divider-or">oppure incolla testo</div>
+
+      <div class="input-hint" style="margin-bottom:10px">
+        Incolla direttamente da Excel (copia &rarr; incolla) o scrivi manualmente.<br>
+        Formato testo: <code>codice;descrizione;quantit&agrave;</code> &mdash; le colonne vengono rilevate automaticamente.
       </div>
       <textarea id="bulk-text" placeholder="123456789;Aspirina 500mg;3&#10;1234567890123;Tachipirina 1000mg&#10;987654321;Moment 200mg;5"></textarea>
       <div class="paste-actions">
-        <button class="btn btn-primary" onclick="parseBulk()">Importa</button>
-        <button class="btn" onclick="document.getElementById('bulk-text').value=''">Cancella</button>
+        <button class="btn btn-primary" onclick="parseBulk()">&#8594; Importa nella lista</button>
+        <button class="btn" onclick="document.getElementById('bulk-text').value=''; document.getElementById('file-status').className='file-status';">Cancella</button>
       </div>
     </div>
 
@@ -663,15 +736,195 @@ body {
     const text = document.getElementById('bulk-text').value.trim();
     if (!text) return;
     const lines = text.split('\n').filter(l => l.trim());
-    lines.forEach(line => {
-      const parts = line.split(/[;\t,]/).map(p => p.trim());
-      const code = parts[0] || '';
-      const desc = parts[1] || '';
-      const qty = parseInt(parts[2]) || 1;
-      addEntry(code, desc, qty);
-    });
+    const parsed = smartParseLines(lines);
+    if (parsed.length === 0) { alert('Nessun codice MINSAN/EAN trovato.'); return; }
+    parsed.forEach(({ code, desc, qty }) => addEntry(code, desc, qty));
     switchTab('manual');
     updatePreview();
+  }
+
+  /* ── Smart column detection for paste/text ── */
+  function smartParseLines(lines) {
+    if (lines.length === 0) return [];
+    const rows = lines.map(l => l.split(/[\t;]/).map(c => c.trim()));
+    const colCount = Math.max(...rows.map(r => r.length));
+    if (colCount === 0) return [];
+
+    // Score each column for barcode matches
+    const codeScores = new Array(colCount).fill(0);
+    const textScores = new Array(colCount).fill(0);
+    const numScores  = new Array(colCount).fill(0);
+    rows.forEach(row => {
+      row.forEach((cell, i) => {
+        const cleaned = cell.replace(/\D/g, '');
+        if (/^\d{9}$|^\d{13}$/.test(cleaned)) codeScores[i]++;
+        else if (cell && isNaN(cell))          textScores[i] += cell.length;
+        else if (cell && !isNaN(cell) && +cell > 0 && +cell < 10000) numScores[i]++;
+      });
+    });
+
+    const codeCol = codeScores.indexOf(Math.max(...codeScores));
+    // If no column looks like barcodes, fall back to pos 0=code,1=desc,2=qty
+    if (codeScores[codeCol] === 0) {
+      return rows.map(row => ({
+        code: row[0] || '', desc: row[1] || '', qty: parseInt(row[2]) || 1
+      })).filter(r => /^\d{9}$|^\d{13}$/.test(r.code.replace(/\D/g, '')));
+    }
+
+    // Best text column (≠ codeCol)
+    const textArr = textScores.map((s, i) => i === codeCol ? -1 : s);
+    const descCol = textArr.indexOf(Math.max(...textArr));
+
+    // Best qty column (small numbers, ≠ codeCol, ≠ descCol)
+    const numArr = numScores.map((s, i) => (i === codeCol || i === descCol) ? -1 : s);
+    const qtyMax = Math.max(...numArr);
+    const qtyCol = qtyMax > 0 ? numArr.indexOf(qtyMax) : -1;
+
+    return rows.map(row => {
+      const code = (row[codeCol] || '').replace(/\D/g, '');
+      if (!/^\d{9}$|^\d{13}$/.test(code)) return null;
+      const desc = descCol >= 0 ? (row[descCol] || '') : '';
+      const qty  = qtyCol  >= 0 ? (parseInt(row[qtyCol]) || 1) : 1;
+      return { code, desc, qty };
+    }).filter(Boolean);
+  }
+
+  /* ── File upload / drag-drop ── */
+  function fileDragOver(e) {
+    e.preventDefault();
+    document.getElementById('file-drop-zone').classList.add('dragover');
+  }
+  function fileDragLeave(e) {
+    document.getElementById('file-drop-zone').classList.remove('dragover');
+  }
+  function fileDrop(e) {
+    e.preventDefault();
+    document.getElementById('file-drop-zone').classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file);
+  }
+  function handleFileInput(input) {
+    if (input.files[0]) processFile(input.files[0]);
+    input.value = '';
+  }
+  function processFile(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (['xlsx','xls','csv'].includes(ext)) handleExcelFile(file);
+    else if (ext === 'pdf') handlePdfFile(file);
+    else showFileStatus('error', '&#10060; Formato non supportato. Usa .xlsx, .xls, .csv o .pdf');
+  }
+  function showFileStatus(type, msg) {
+    const el = document.getElementById('file-status');
+    el.className = 'file-status ' + type;
+    el.innerHTML = msg;
+  }
+
+  /* ── Excel / CSV parser (SheetJS) ── */
+  async function handleExcelFile(file) {
+    showFileStatus('loading', '&#9203; Lettura file Excel...');
+    try {
+      const buf  = await file.arrayBuffer();
+      const wb   = XLSX.read(buf, { type: 'array' });
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      const results = parseExcelRows(rows);
+      if (results.length === 0) {
+        showFileStatus('error', '&#10060; Nessun codice MINSAN/EAN trovato nel file');
+        return;
+      }
+      document.getElementById('bulk-text').value = results.join('\n');
+      showFileStatus('success', '&#10003; ' + results.length + ' righe trovate &mdash; clicca <strong>Importa</strong> per aggiungerle');
+    } catch (err) {
+      showFileStatus('error', '&#10060; Errore lettura Excel: ' + err.message);
+    }
+  }
+
+  function parseExcelRows(rows) {
+    if (rows.length === 0) return [];
+    const colCount = Math.max(...rows.map(r => r.length));
+    const codeScores = new Array(colCount).fill(0);
+    const textScores = new Array(colCount).fill(0);
+    const numScores  = new Array(colCount).fill(0);
+
+    rows.forEach(row => {
+      row.forEach((cell, i) => {
+        const s = String(cell ?? '').trim();
+        const cleaned = s.replace(/\D/g, '');
+        if (/^\d{9}$|^\d{13}$/.test(cleaned)) codeScores[i]++;
+        else if (s && isNaN(s))                textScores[i] += s.length;
+        else if (s && !isNaN(s) && +s > 0 && +s < 10000) numScores[i]++;
+      });
+    });
+
+    const codeCol = codeScores.indexOf(Math.max(...codeScores));
+    if (codeScores[codeCol] === 0) return [];
+
+    const textArr = textScores.map((s, i) => i === codeCol ? -1 : s);
+    const descCol = textArr.indexOf(Math.max(...textArr));
+
+    const numArr  = numScores.map((s, i) => (i === codeCol || i === descCol) ? -1 : s);
+    const qtyMax  = Math.max(...numArr);
+    const qtyCol  = qtyMax > 0 ? numArr.indexOf(qtyMax) : -1;
+
+    const out = [];
+    rows.forEach(row => {
+      const code = String(row[codeCol] ?? '').trim().replace(/\D/g, '');
+      if (!/^\d{9}$|^\d{13}$/.test(code)) return;
+      const desc = descCol >= 0 ? String(row[descCol] ?? '').trim() : '';
+      const qty  = qtyCol  >= 0 ? (parseInt(row[qtyCol]) || 1) : 1;
+      out.push(`${code};${desc};${qty}`);
+    });
+    return out;
+  }
+
+  /* ── PDF parser (PDF.js) ── */
+  async function handlePdfFile(file) {
+    showFileStatus('loading', '&#9203; Estrazione testo dal PDF...');
+    try {
+      if (typeof pdfjsLib === 'undefined') throw new Error('Libreria PDF.js non caricata');
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const results = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page    = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+
+        // Group text items by Y position (3pt tolerance)
+        const lineMap = new Map();
+        content.items.forEach(item => {
+          const y = Math.round(item.transform[5] / 3) * 3;
+          if (!lineMap.has(y)) lineMap.set(y, []);
+          lineMap.get(y).push({ x: item.transform[4], str: item.str });
+        });
+
+        // Sort lines top→bottom (PDF Y grows upward → sort desc)
+        [...lineMap.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([, items]) =>
+            items.sort((a, b) => a.x - b.x).map(i => i.str).join(' ').trim()
+          )
+          .forEach(line => {
+            const m = line.match(/\b(\d{9}|\d{13})\b/);
+            if (!m) return;
+            const code = m[1];
+            const desc = line.replace(m[0], '').replace(/\s+/g, ' ').trim();
+            results.push(`${code};${desc};1`);
+          });
+      }
+
+      if (results.length === 0) {
+        showFileStatus('error', '&#10060; Nessun codice MINSAN/EAN trovato nel PDF');
+        return;
+      }
+      document.getElementById('bulk-text').value = results.join('\n');
+      showFileStatus('success', '&#10003; ' + results.length + ' righe estratte &mdash; clicca <strong>Importa</strong> per aggiungerle');
+    } catch (err) {
+      showFileStatus('error', '&#10060; Errore lettura PDF: ' + err.message);
+    }
   }
 
   function generateBarcodeSVG(code, type) {
